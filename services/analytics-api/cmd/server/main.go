@@ -57,10 +57,14 @@ func main() {
 	h := handler.New(
 		pub,
 		ratelimit.New(cfg.RateLimitPerMinute, cfg.RateLimitBurst),
-		privacy.NewSaltRotator(),
+		privacy.NewSaltRotator(cfg.SessionSaltSecret),
 		logger,
-		cfg.MaxBodyBytes,
-		cfg.PublishTimeout,
+		handler.Options{
+			MaxBodyBytes:     cfg.MaxBodyBytes,
+			PublishTimeout:   cfg.PublishTimeout,
+			TrustedProxyHops: cfg.TrustedProxyHops,
+			AllowedOrigins:   cfg.AllowedOrigins,
+		},
 	)
 
 	srv := &http.Server{
@@ -73,7 +77,11 @@ func main() {
 	}
 
 	go func() {
-		logger.Info("analytics-api listening", "addr", srv.Addr)
+		logger.Info("analytics-api listening",
+			"addr", srv.Addr,
+			"trusted_proxy_hops", cfg.TrustedProxyHops,
+			"shared_salt_enabled", cfg.SessionSaltSecret != "",
+		)
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			logger.Error("http server error", "error", err)
 			stop()
@@ -81,7 +89,16 @@ func main() {
 	}()
 
 	<-ctx.Done()
-	logger.Info("shutdown signal received; draining connections")
+	logger.Info("shutdown signal received; failing /readyz and draining NEG traffic",
+		"drain_delay", cfg.ShutdownDrainDelay.String(),
+	)
+
+	// Mark pod not-ready immediately and keep serving in-flight GKE NEG connections
+	// until endpoint deregistration propagates across Envoy proxies.
+	h.SetDraining()
+	if cfg.ShutdownDrainDelay > 0 {
+		time.Sleep(cfg.ShutdownDrainDelay)
+	}
 
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownGracePeriod)
 	defer cancel()

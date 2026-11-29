@@ -16,9 +16,9 @@ import (
 )
 
 type summaryRow struct {
-	PageViews       int64               `bigquery:"page_views"`
-	UniqueSessions  int64               `bigquery:"unique_sessions"`
-	ResumeDownloads int64               `bigquery:"resume_downloads"`
+	PageViews       int64                `bigquery:"page_views"`
+	UniqueSessions  int64                `bigquery:"unique_sessions"`
+	ResumeDownloads int64                `bigquery:"resume_downloads"`
 	BaselineAvg     bigquery.NullFloat64 `bigquery:"baseline_avg"`
 	BaselineStdDev  bigquery.NullFloat64 `bigquery:"baseline_stddev"`
 }
@@ -43,14 +43,18 @@ func main() {
 		os.Exit(1)
 	}
 
+	tableFQN, err := report.BuildTableFQN(projectID, datasetID, tableID)
+	if err != nil {
+		logger.Error("invalid BigQuery identifier configuration", "error", err)
+		os.Exit(1)
+	}
+
 	client, err := bigquery.NewClient(ctx, projectID)
 	if err != nil {
 		logger.Error("failed to create BigQuery client", "error", err)
 		os.Exit(1)
 	}
 	defer client.Close()
-
-	tableFQN := fmt.Sprintf("`%s.%s.%s`", projectID, datasetID, tableID)
 
 	sum, err := querySummary(ctx, client, tableFQN)
 	if err != nil {
@@ -70,6 +74,7 @@ func main() {
 		"unique_sessions", sum.UniqueSessions,
 		"resume_downloads", sum.ResumeDownloads,
 		"baseline_avg", sum.BaselineAvg,
+		"baseline_stddev", sum.BaselineStdDev,
 		"is_spike", sum.IsSpike,
 	)
 
@@ -87,6 +92,8 @@ func main() {
 }
 
 func querySummary(ctx context.Context, client *bigquery.Client, tableFQN string) (report.Summary, error) {
+	// Baseline computes AVG and STDDEV_POP across 7 complete UTC calendar days (0-filled)
+	// so quiet days and partial-day boundaries do not distort the 3-sigma spike threshold.
 	q := client.Query(fmt.Sprintf(`
 WITH last_24h AS (
   SELECT
@@ -96,14 +103,30 @@ WITH last_24h AS (
   FROM %s
   WHERE timestamp >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 24 HOUR)
 ),
-daily_baseline AS (
+baseline_dates AS (
+  SELECT d
+  FROM UNNEST(
+    GENERATE_DATE_ARRAY(
+      DATE_SUB(CURRENT_DATE('UTC'), INTERVAL 7 DAY),
+      DATE_SUB(CURRENT_DATE('UTC'), INTERVAL 1 DAY)
+    )
+  ) AS d
+),
+daily_counts AS (
   SELECT
-    DATE(timestamp) AS d,
+    DATE(timestamp, 'UTC') AS d,
     COUNTIF(event_type = 'page_view') AS daily_views
   FROM %s
-  WHERE timestamp >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 8 DAY)
-    AND timestamp < TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 24 HOUR)
+  WHERE timestamp >= TIMESTAMP(DATE_SUB(CURRENT_DATE('UTC'), INTERVAL 7 DAY), 'UTC')
+    AND timestamp < TIMESTAMP(CURRENT_DATE('UTC'), 'UTC')
   GROUP BY d
+),
+daily_baseline AS (
+  SELECT
+    bd.d,
+    COALESCE(dc.daily_views, 0) AS daily_views
+  FROM baseline_dates bd
+  LEFT JOIN daily_counts dc ON bd.d = dc.d
 )
 SELECT
   l.page_views,

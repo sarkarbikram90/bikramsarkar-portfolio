@@ -28,7 +28,14 @@ spec:
           port: 53
         - protocol: TCP
           port: 53
-    # HTTPS (Google Pub/Sub API & GKE Workload Identity metadata) + OTLP gRPC (4317)
+    # GKE Metadata Server (Workload Identity token exchange via link-local 80 / node-local 988)
+    - to:
+        - ipBlock:
+            cidr: 169.254.169.254/32
+      ports:
+        - protocol: TCP
+          port: 80
+    # HTTPS (Google Pub/Sub API), OTLP gRPC (4317), and GKE Metadata Server redirect (988)
     - ports:
         - protocol: TCP
           port: 443

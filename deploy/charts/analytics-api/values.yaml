@@ -17,6 +17,9 @@ serviceAccount:
   # Set to `terraform output -raw analytics_workload_sa_email` in prod GitOps values
   gcpServiceAccountEmail: ""
 
+# Allow 5s NEG drain delay + 10s graceful HTTP shutdown + buffer
+terminationGracePeriodSeconds: 20
+
 podSecurityContext:
   runAsNonRoot: true
   runAsUser: 65532
@@ -60,6 +63,15 @@ config:
   otlpInsecure: "true"
   rateLimitPerMinute: "30"
   rateLimitBurst: "10"
+  # GCLB appends "<client-ip>, <lb-ip>" to X-Forwarded-For (2 rightmost hops)
+  trustedProxyHops: "2"
+  # Comma-separated browser origins allowed to POST analytics beacons
+  allowedOrigins: "https://bikramsarkar.space"
+  # Grace period after /readyz flips to 503 so GKE NEG stops routing before HTTP shutdown
+  shutdownDrainDelayMs: "5000"
+  # Optional Kubernetes Secret name containing a shared salt secret for cross-replica daily session consistency
+  sessionSaltSecretName: ""
+  sessionSaltSecretKey: "salt"
 
 podDisruptionBudget:
   enabled: true
@@ -71,7 +83,7 @@ healthCheckPolicy:
   timeoutSec: 5
   healthyThreshold: 1
   unhealthyThreshold: 2
-  requestPath: /healthz
+  requestPath: /readyz
   port: 8080
   logEnabled: true
 

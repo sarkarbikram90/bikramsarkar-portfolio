@@ -7,10 +7,15 @@ on:
     paths:
       - "index.html"
       - "404.html"
+      - "styles.css"
+      - "app.js"
+      - "theme-init.js"
+      - "robots.txt"
+      - "sitemap.xml"
+      - "profile.webp"
       - "profile.png"
       - "favicon.*"
       - "Bikram_Sarkar_DevOps_SRE_Resume.pdf"
-      - "assets/**"
       - "deploy/docker/**"
       - "services/analytics-api/**"
       - "services/digest-job/**"
@@ -65,7 +70,7 @@ jobs:
             fi
           else
             CHANGED="$(git diff --name-only HEAD~1 HEAD 2>/dev/null || echo 'index.html')"
-            if echo "$CHANGED" | grep -qE '^(index\.html|404\.html|profile\.png|favicon\.|Bikram_Sarkar_DevOps_SRE_Resume\.pdf|assets/|deploy/docker/)'; then
+            if echo "$CHANGED" | grep -qE '^(index\.html|404\.html|styles\.css|app\.js|theme-init\.js|robots\.txt|sitemap\.xml|profile\.(webp|png)|favicon\.|Bikram_Sarkar_DevOps_SRE_Resume\.pdf|deploy/docker/)'; then
               TARGETS+=("portfolio")
             fi
             if echo "$CHANGED" | grep -qE '^services/analytics-api/'; then
@@ -174,7 +179,9 @@ jobs:
           trap 'docker rm -f rel-portfolio || true' EXIT
           for i in $(seq 1 15); do curl -fsS http://127.0.0.1:8080/healthz | grep -qx "ok" && break; sleep 1; done
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/)" -eq 200
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/profile.png)" -eq 200
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/styles.css)" -eq 200
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/app.js)" -eq 200
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/profile.webp)" -eq 200
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/does-not-exist)" -eq 404
 
       - name: Run read-only smoke test (analytics-api)

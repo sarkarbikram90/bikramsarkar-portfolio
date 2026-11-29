@@ -3,10 +3,10 @@
 replicaCount: 2
 
 image:
-  # Replace PROJECT_ID with your GCP project ID after Terraform bootstrap
+  # Replace PROJECT_ID with your actual GCP project ID after Terraform bootstrap
   repository: us-central1-docker.pkg.dev/PROJECT_ID/portfolio-images/analytics-api
   digest: ""
-  tag: "1.0.0"
+  tag: "1.1.0"
   pullPolicy: IfNotPresent
 
 serviceAccount:
@@ -23,3 +23,9 @@ config:
   otlpInsecure: "true"
   rateLimitPerMinute: "30"
   rateLimitBurst: "10"
+  trustedProxyHops: "2"
+  allowedOrigins: "https://bikramsarkar.space"
+  shutdownDrainDelayMs: "5000"
+  # Optional K8s Secret for deterministic daily salt across replicas (falls back to ephemeral salt if omitted)
+  sessionSaltSecretName: ""
+  sessionSaltSecretKey: "salt"

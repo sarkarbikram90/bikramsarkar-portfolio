@@ -35,7 +35,7 @@ flowchart LR
 | [ADR-001](docs/adrs/0001-platform-architecture-and-monorepo.md) | Architecture decisions, Autopilot cost guardrails (`~$38–$57/mo` lean), and monorepo GitOps boundaries |
 | [Threat Model](docs/threat-model.md) | Trust boundaries and STRIDE analysis mapped to implemented controls |
 | [SLO Policy](docs/slo-policy.md) | `99.9%` rolling 30-day availability SLO (`43.2m` budget), multi-window burn-rate alerts, DORA metrics |
-| [Incident Runbooks](docs/runbooks/) | Alert-linked runbooks: [Site Unavailable](docs/runbooks/site-unavailable.md), [SLO Burn](docs/runbooks/slo-error-budget-burn.md), [CrashLoop & Rollback](docs/runbooks/pod-crashloop-and-rollback.md), [5xx & Gateway](docs/runbooks/http-5xx-and-gateway.md) |
+| [Incident Runbooks](docs/runbooks/) | Alert-linked runbooks: [Site Unavailable](docs/runbooks/site-unavailable.md), [SLO Burn](docs/runbooks/slo-error-budget-burn.md), [CrashLoop & Rollback](docs/runbooks/pod-crashloop-and-rollback.md), [5xx & Gateway](docs/runbooks/http-5xx-and-gateway.md), [Analytics DLQ Backlog](docs/runbooks/analytics-dlq-backlog.md) |
 | [Chaos & Recovery Drills](docs/drills/chaos-and-recovery-drills.md) | Drift self-healing, zero-downtime pod eviction, GitOps rollback, Cosign verification, and DR rebuild |
 | [Live Production Evidence](docs/evidence/README.md) | Post-deploy verification log (Binary Authorization block proof, Cloud Trace waterfall, GameDay MTTR, Month-1 FinOps actuals) |
 | [BigQuery Queries](docs/analytics-queries.sql) | Partition-pruned visitor summary, referral domains, device split, and hourly anomaly detection |
@@ -44,7 +44,7 @@ flowchart LR
 
 ```text
 bikramsarkar-portfolio/
-├── index.html, 404.html, profile.png, assets/   # Static portfolio (root keeps GitHub Pages live until DNS cutover)
+├── index.html, 404.html, styles.css, app.js, profile.webp   # Modular static portfolio (strict zero-'unsafe-inline' CSP; GitHub Pages compatible)
 ├── services/
 │   ├── analytics-api/                           # Go + OpenTelemetry privacy-first visitor analytics microservice
 │   └── digest-job/                              # Go serverless Cloud Run Job (BigQuery daily digest + 3-sigma spike alert)

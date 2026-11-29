@@ -39,3 +39,9 @@ variable "alert_webhook_url" {
   default     = ""
   sensitive   = true
 }
+
+variable "analytics_dlq_subscription_id" {
+  type        = string
+  description = "Pub/Sub DLQ pull subscription ID to monitor for failed BigQuery sink deliveries."
+  default     = "portfolio-visitor-events-dlq-sub"
+}

@@ -5,9 +5,32 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
+	"net"
 	"net/http"
+	"net/url"
+	"regexp"
 	"strings"
 )
+
+var (
+	projectIDRe = regexp.MustCompile(`^[a-z][a-z0-9-]{4,28}[a-z0-9]$`)
+	bqIdentRe   = regexp.MustCompile(`^[A-Za-z0-9_]{1,128}$`)
+)
+
+// BuildTableFQN validates GCP/BigQuery identifiers before interpolating them into SQL.
+func BuildTableFQN(projectID, datasetID, tableID string) (string, error) {
+	if !projectIDRe.MatchString(projectID) {
+		return "", fmt.Errorf("invalid GCP project ID %q", projectID)
+	}
+	if !bqIdentRe.MatchString(datasetID) {
+		return "", fmt.Errorf("invalid BigQuery dataset ID %q", datasetID)
+	}
+	if !bqIdentRe.MatchString(tableID) {
+		return "", fmt.Errorf("invalid BigQuery table ID %q", tableID)
+	}
+	return fmt.Sprintf("`%s.%s.%s`", projectID, datasetID, tableID), nil
+}
 
 // ReferrerCount represents traffic volume from a sanitized referrer hostname.
 type ReferrerCount struct {
@@ -59,8 +82,35 @@ func FormatText(s Summary) string {
 	return b.String()
 }
 
+// ValidateWebhookURL requires HTTPS for remote webhooks and allows HTTP only on loopback for tests.
+func ValidateWebhookURL(raw string) error {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.Host == "" {
+		return fmt.Errorf("invalid webhook URL")
+	}
+	switch strings.ToLower(u.Scheme) {
+	case "https":
+		return nil
+	case "http":
+		host := u.Hostname()
+		if host == "localhost" {
+			return nil
+		}
+		if ip := net.ParseIP(host); ip != nil && ip.IsLoopback() {
+			return nil
+		}
+		return fmt.Errorf("webhook URL must use https scheme")
+	default:
+		return fmt.Errorf("unsupported webhook URL scheme %q", u.Scheme)
+	}
+}
+
 // SendWebhook posts a JSON `{"text": "..."}` payload compatible with Google Chat and Slack incoming webhooks.
 func SendWebhook(ctx context.Context, client *http.Client, webhookURL string, s Summary) error {
+	if err := ValidateWebhookURL(webhookURL); err != nil {
+		return err
+	}
+
 	body, err := json.Marshal(map[string]string{
 		"text": FormatText(s),
 	})
@@ -78,7 +128,10 @@ func SendWebhook(ctx context.Context, client *http.Client, webhookURL string, s 
 	if err != nil {
 		return fmt.Errorf("post webhook: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() {
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+		_ = resp.Body.Close()
+	}()
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return fmt.Errorf("webhook returned HTTP %d", resp.StatusCode)

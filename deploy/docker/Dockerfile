@@ -16,9 +16,22 @@ COPY --chown=10101:10101 deploy/docker/nginx/nginx.conf /etc/nginx/nginx.conf
 COPY --chown=10101:10101 deploy/docker/nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY --chown=10101:10101 deploy/docker/nginx/default.conf /etc/nginx/conf.d/default.conf
 
-# Copy static website assets into a dedicated webroot (zero USER root steps needed)
-COPY --chown=10101:10101 index.html 404.html profile.png favicon.svg favicon.png favicon.ico Bikram_Sarkar_DevOps_SRE_Resume.pdf /srv/portfolio/
-COPY --chown=10101:10101 assets/ /srv/portfolio/assets/
+# Copy modular static website assets into a dedicated webroot
+COPY --chown=10101:10101 \
+  index.html \
+  404.html \
+  styles.css \
+  theme-init.js \
+  app.js \
+  robots.txt \
+  sitemap.xml \
+  profile.webp \
+  profile.png \
+  favicon.svg \
+  favicon.png \
+  favicon.ico \
+  Bikram_Sarkar_DevOps_SRE_Resume.pdf \
+  /srv/portfolio/
 
 EXPOSE 8080
 

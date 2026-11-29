@@ -9,6 +9,43 @@ import (
 	"testing"
 )
 
+func TestBuildTableFQN(t *testing.T) {
+	fqn, err := BuildTableFQN("portfolio-ops-prod", "portfolio_analytics", "visitor_events")
+	if err != nil {
+		t.Fatalf("expected valid FQN, got error: %v", err)
+	}
+	want := "`portfolio-ops-prod.portfolio_analytics.visitor_events`"
+	if fqn != want {
+		t.Fatalf("got %s, want %s", fqn, want)
+	}
+
+	badCases := [][3]string{
+		{"bad; DROP TABLE", "portfolio_analytics", "visitor_events"},
+		{"portfolio-ops-prod", "bad-dataset", "visitor_events"},
+		{"portfolio-ops-prod", "portfolio_analytics", "events` --"},
+	}
+	for _, tc := range badCases {
+		if _, err := BuildTableFQN(tc[0], tc[1], tc[2]); err == nil {
+			t.Errorf("expected error for invalid FQN %v", tc)
+		}
+	}
+}
+
+func TestValidateWebhookURL(t *testing.T) {
+	if err := ValidateWebhookURL("https://chat.googleapis.com/v1/spaces/abc/messages"); err != nil {
+		t.Errorf("expected https URL to be valid: %v", err)
+	}
+	if err := ValidateWebhookURL("http://127.0.0.1:8080/hook"); err != nil {
+		t.Errorf("expected loopback http URL to be valid: %v", err)
+	}
+	if err := ValidateWebhookURL("http://example.com/hook"); err == nil {
+		t.Error("expected non-loopback http URL to be rejected")
+	}
+	if err := ValidateWebhookURL("file:///etc/passwd"); err == nil {
+		t.Error("expected file:// scheme to be rejected")
+	}
+}
+
 func TestDetectSpike(t *testing.T) {
 	if DetectSpike(10, 2.0, 1.0) {
 		t.Error("expected low-volume traffic (<25) not to trigger spike")

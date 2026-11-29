@@ -122,13 +122,14 @@ module "billing_budget" {
 module "observability" {
   source = "../../modules/observability"
 
-  project_id        = var.project_id
-  domain            = var.domain
-  cluster_name      = module.gke_autopilot.cluster_name
-  k8s_namespace     = "portfolio"
-  github_repository = var.github_repository
-  alert_email       = var.alert_email
-  alert_webhook_url = var.alert_webhook_url
+  project_id                    = var.project_id
+  domain                        = var.domain
+  cluster_name                  = module.gke_autopilot.cluster_name
+  k8s_namespace                 = "portfolio"
+  github_repository             = var.github_repository
+  alert_email                   = var.alert_email
+  alert_webhook_url             = var.alert_webhook_url
+  analytics_dlq_subscription_id = module.analytics_pipeline.pubsub_dlq_subscription_id
 
   depends_on = [google_project_service.required]
 }

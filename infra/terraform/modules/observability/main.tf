@@ -371,6 +371,46 @@ resource "google_monitoring_alert_policy" "high_latency" {
   }
 }
 
+# 7. Warning: Visitor Analytics Pub/Sub DLQ Backlog (BigQuery Sink Failure)
+resource "google_monitoring_alert_policy" "analytics_dlq_backlog" {
+  project      = var.project_id
+  display_name = "[Warning] PortfolioOps Analytics Pub/Sub DLQ Backlog"
+  combiner     = "OR"
+  severity     = "WARNING"
+
+  conditions {
+    display_name = "Unacknowledged messages in analytics DLQ > 0 for 5m"
+    condition_threshold {
+      filter = join(" AND ", [
+        "metric.type=\"pubsub.googleapis.com/subscription/num_undelivered_messages\"",
+        "resource.type=\"pubsub_subscription\"",
+        "resource.label.subscription_id=\"${var.analytics_dlq_subscription_id}\""
+      ])
+      duration        = "300s"
+      comparison      = "COMPARISON_GT"
+      threshold_value = 0
+
+      aggregations {
+        alignment_period     = "60s"
+        per_series_aligner   = "ALIGN_MAX"
+        cross_series_reducer = "REDUCE_SUM"
+      }
+    }
+  }
+
+  notification_channels = local.notification_channel_ids
+
+  documentation {
+    mime_type = "text/markdown"
+    subject   = "Analytics events landing in Pub/Sub DLQ (${var.analytics_dlq_subscription_id})"
+    content   = <<-EOT
+      One or more visitor analytics events failed native BigQuery sink delivery after 5 attempts and routed to `${var.analytics_dlq_subscription_id}`.
+
+      - **Runbook**: ${local.runbook_base_url}/analytics-dlq-backlog.md
+    EOT
+  }
+}
+
 # ------------------------------------------------------------------------------
 # Cloud Monitoring SRE Overview Dashboard
 # ------------------------------------------------------------------------------
@@ -521,6 +561,30 @@ resource "google_monitoring_dashboard" "portfolio_sre" {
                       perSeriesAligner   = "ALIGN_MEAN"
                       crossSeriesReducer = "REDUCE_MEAN"
                       groupByFields      = ["resource.label.container_name"]
+                    }
+                  }
+                }
+              }]
+            }
+          }
+        },
+        {
+          xPos   = 0
+          yPos   = 12
+          width  = 12
+          height = 4
+          widget = {
+            title = "Analytics Pub/Sub DLQ Undelivered Messages"
+            xyChart = {
+              dataSets = [{
+                plotType = "LINE"
+                timeSeriesQuery = {
+                  timeSeriesFilter = {
+                    filter = "metric.type=\"pubsub.googleapis.com/subscription/num_undelivered_messages\" resource.type=\"pubsub_subscription\" resource.label.subscription_id=\"${var.analytics_dlq_subscription_id}\""
+                    aggregation = {
+                      alignmentPeriod    = "60s"
+                      perSeriesAligner   = "ALIGN_MAX"
+                      crossSeriesReducer = "REDUCE_SUM"
                     }
                   }
                 }

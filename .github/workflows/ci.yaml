@@ -165,6 +165,16 @@ jobs:
           cache-from: type=gha,scope=analytics-api
           cache-to: type=gha,mode=max,scope=analytics-api
 
+      - name: Build digest-job test image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: services/digest-job
+          file: services/digest-job/Dockerfile
+          load: true
+          tags: digest-job:ci
+          cache-from: type=gha,scope=digest-job
+          cache-to: type=gha,mode=max,scope=digest-job
+
       - name: Smoke test hardened read-only portfolio container
         run: |
           docker run --rm -d --name portfolio-ci \
@@ -187,17 +197,24 @@ jobs:
 
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/healthz)" -eq 200
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/)" -eq 200
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/profile.png)" -eq 200
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/styles.css)" -eq 200
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/app.js)" -eq 200
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/theme-init.js)" -eq 200
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/profile.webp)" -eq 200
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/robots.txt)" -eq 200
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/sitemap.xml)" -eq 200
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/Bikram_Sarkar_DevOps_SRE_Resume.pdf)" -eq 200
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/does-not-exist)" -eq 404
 
           HEADERS="$(curl -sI http://127.0.0.1:8080/)"
           echo "$HEADERS" | grep -iq "Strict-Transport-Security:"
           echo "$HEADERS" | grep -iq "Content-Security-Policy:"
+          echo "$HEADERS" | grep -iq "Cross-Origin-Opener-Policy: same-origin"
+          ! echo "$HEADERS" | grep -iq "unsafe-inline"
           echo "$HEADERS" | grep -iq "X-Content-Type-Options: nosniff"
           echo "$HEADERS" | grep -iq "Cache-Control: no-cache"
 
-          ASSET_HEADERS="$(curl -sI http://127.0.0.1:8080/profile.png)"
+          ASSET_HEADERS="$(curl -sI http://127.0.0.1:8080/profile.webp)"
           echo "$ASSET_HEADERS" | grep -iq "Content-Security-Policy:"
           echo "$ASSET_HEADERS" | grep -iq "Cache-Control: public, max-age=604800"
 
@@ -219,11 +236,20 @@ jobs:
             sleep 1
           done
 
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8081/readyz)" -eq 200
+
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST \
             -H 'Content-Type: application/json' \
             -A 'Mozilla/5.0 (Linux)' \
             -d '{"event_type":"page_view","page_path":"/"}' \
             http://127.0.0.1:8081/api/v1/events)" -eq 202
+
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST \
+            -H 'Content-Type: application/json' \
+            -H 'Sec-Fetch-Site: cross-site' \
+            -A 'Mozilla/5.0 (Linux)' \
+            -d '{"event_type":"page_view","page_path":"/"}' \
+            http://127.0.0.1:8081/api/v1/events)" -eq 403
 
       - name: Trivy scan portfolio image
         uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # 0.35.0
@@ -238,6 +264,15 @@ jobs:
         uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # 0.35.0
         with:
           image-ref: analytics-api:ci
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: HIGH,CRITICAL
+
+      - name: Trivy scan digest-job image
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # 0.35.0
+        with:
+          image-ref: digest-job:ci
           format: table
           exit-code: "1"
           ignore-unfixed: true

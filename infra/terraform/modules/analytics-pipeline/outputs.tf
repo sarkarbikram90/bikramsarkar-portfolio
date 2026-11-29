@@ -3,6 +3,11 @@ output "pubsub_topic_id" {
   value       = google_pubsub_topic.visitor_events.name
 }
 
+output "pubsub_dlq_subscription_id" {
+  description = "Pub/Sub dead-letter pull subscription ID for Cloud Monitoring backlog alerting."
+  value       = google_pubsub_subscription.visitor_events_dlq_pull.name
+}
+
 output "bigquery_table_fqn" {
   description = "Fully-qualified BigQuery table name (project.dataset.table)."
   value       = "${var.project_id}.${google_bigquery_dataset.analytics.dataset_id}.${google_bigquery_table.visitor_events.table_id}"
