@@ -59,7 +59,35 @@ jobs:
 
       - name: Compute changed service matrix
         id: plan
+        env:
+          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+          GCP_WIF_PROVIDER: ${{ vars.GCP_WIF_PROVIDER }}
+          GCP_CI_SERVICE_ACCOUNT: ${{ vars.GCP_CI_SERVICE_ACCOUNT }}
         run: |
+          MISSING=()
+          for v in GCP_PROJECT_ID GCP_WIF_PROVIDER GCP_CI_SERVICE_ACCOUNT; do
+            if [ -z "${!v:-}" ]; then
+              MISSING+=("$v")
+            fi
+          done
+
+          if [ "${#MISSING[@]}" -gt 0 ]; then
+            if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+              echo "::error::Missing GitHub repository variable(s): ${MISSING[*]}. Run Terraform apply and configure repository variables before running a manual release."
+              exit 1
+            fi
+            echo "::notice::Skipping Artifact Registry release on push — GCP repository variable(s) not yet configured: ${MISSING[*]}."
+            {
+              echo "### Release Skipped (GCP Bootstrap Pending)"
+              echo ""
+              echo "Missing GitHub repository variable(s): \`${MISSING[*]}\`."
+              echo "Run \`terraform apply\` and configure these repository variables to enable automated container signing, Binary Authorization attestation, and GitOps promotion PRs."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "has_targets=false" >> "$GITHUB_OUTPUT"
+            echo "matrix=[]" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
           TARGETS=()
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             REQ="${{ inputs.target }}"
