@@ -74,6 +74,12 @@ variable "deletion_protection" {
   default     = true
 }
 
+variable "artifact_registry_repository_id" {
+  type        = string
+  description = "Optional Artifact Registry repository ID to scope GKE node pull permissions (least privilege)."
+  default     = ""
+}
+
 variable "labels" {
   type        = map(string)
   description = "Resource labels applied to the cluster."

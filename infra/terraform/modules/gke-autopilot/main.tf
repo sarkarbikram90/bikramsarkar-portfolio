@@ -12,7 +12,17 @@ resource "google_project_iam_member" "gke_node_default" {
   member  = "serviceAccount:${google_service_account.gke_nodes.email}"
 }
 
+resource "google_artifact_registry_repository_iam_member" "gke_node_ar_repo_reader" {
+  count      = var.artifact_registry_repository_id != "" ? 1 : 0
+  project    = var.project_id
+  location   = var.region
+  repository = var.artifact_registry_repository_id
+  role       = "roles/artifactregistry.reader"
+  member     = "serviceAccount:${google_service_account.gke_nodes.email}"
+}
+
 resource "google_project_iam_member" "gke_node_ar_reader" {
+  count   = var.artifact_registry_repository_id == "" ? 1 : 0
   project = var.project_id
   role    = "roles/artifactregistry.reader"
   member  = "serviceAccount:${google_service_account.gke_nodes.email}"
@@ -92,5 +102,6 @@ resource "google_container_cluster" "autopilot" {
   depends_on = [
     google_project_iam_member.gke_node_default,
     google_project_iam_member.gke_node_ar_reader,
+    google_artifact_registry_repository_iam_member.gke_node_ar_repo_reader,
   ]
 }

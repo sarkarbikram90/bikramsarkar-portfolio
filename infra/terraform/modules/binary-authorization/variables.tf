@@ -24,10 +24,10 @@ variable "infrastructure_image_allowlist" {
   type        = list(string)
   description = "Pinned third-party cluster infrastructure image patterns exempt from custom CI attestation."
   default = [
-    "quay.io/argoproj/argocd:*",
-    "public.ecr.aws/docker/library/redis:*",
-    "docker.io/nginx/nginx-prometheus-exporter:*",
-    "nginx/nginx-prometheus-exporter:*"
+    "quay.io/argoproj/argocd:v2.*",
+    "public.ecr.aws/docker/library/redis:7.*",
+    "docker.io/nginx/nginx-prometheus-exporter:1.4.1",
+    "nginx/nginx-prometheus-exporter:1.4.1"
   ]
 }
 

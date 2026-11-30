@@ -113,13 +113,29 @@ func (h *Handler) SetDraining() {
 	h.draining.Store(true)
 }
 
-// Routes registers all HTTP endpoints on a ServeMux.
-func (h *Handler) Routes() *http.ServeMux {
+// Routes registers all HTTP endpoints wrapped with panic recovery and defensive response headers.
+func (h *Handler) Routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/healthz", h.handleHealth)
 	mux.HandleFunc("/readyz", h.handleReady)
 	mux.HandleFunc("/api/v1/events", h.handleIngestEvent)
-	return mux
+	return h.withMiddleware(mux)
+}
+
+func (h *Handler) withMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Cache-Control", "no-store")
+
+		defer func() {
+			if rec := recover(); rec != nil {
+				h.logWithTrace(r.Context(), slog.LevelError, "recovered from handler panic", "panic", rec)
+				http.Error(w, "internal error", http.StatusInternalServerError)
+			}
+		}()
+
+		next.ServeHTTP(w, r)
+	})
 }
 
 func (h *Handler) handleHealth(w http.ResponseWriter, _ *http.Request) {

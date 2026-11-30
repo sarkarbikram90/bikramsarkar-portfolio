@@ -225,6 +225,76 @@ html[data-theme="light"] nav {
   color: var(--text);
 }
 
+.nav-links a.is-active {
+  border-color: var(--accent);
+  color: var(--text);
+  background: var(--card);
+}
+
+.cmd-trigger {
+  height: 38px;
+  padding: 0 10px 0 12px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text-muted);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.cmd-trigger:hover {
+  border-color: var(--primary-light);
+  color: var(--text);
+  background: var(--card-hover);
+}
+
+.cmd-trigger kbd {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+}
+
+/* Pure CSS Scroll-Driven Reading Progress Bar (zero inline styles / strict CSP safe) */
+.scroll-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.scroll-progress-bar {
+  height: 100%;
+  width: 100%;
+  background: var(--gradient);
+  transform-origin: left center;
+  transform: scaleX(0);
+}
+
+@supports (animation-timeline: scroll()) {
+  @keyframes reading-progress {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+  }
+
+  .scroll-progress-bar {
+    animation: reading-progress linear both;
+    animation-timeline: scroll(root);
+  }
+}
+
 .theme-toggle {
   width: 38px;
   height: 38px;
@@ -913,7 +983,31 @@ section {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 18px;
+  margin-bottom: 14px;
+}
+
+.timeline-controls {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 10px;
+}
+
+.timeline-toggle-all {
+  padding: 6px 12px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
+}
+
+.timeline-toggle-all:hover {
+  border-color: var(--primary-light);
+  color: var(--text);
+  background: var(--card-hover);
 }
 
 .impact-chip {
@@ -1560,6 +1654,149 @@ footer p {
 }
 
 /* ---------------------------------------------------------------------------
+   Back-to-Top Floating Button
+   --------------------------------------------------------------------------- */
+.back-to-top {
+  position: fixed;
+  bottom: 24px;
+  left: 24px;
+  z-index: 1200;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  opacity: 0;
+  transform: translateY(12px);
+  pointer-events: none;
+  transition: opacity 0.22s ease, transform 0.22s ease, border-color 0.2s ease;
+}
+
+.back-to-top.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.back-to-top:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* ---------------------------------------------------------------------------
+   Native <dialog> Keyboard Command Palette (⌘K / Ctrl+K)
+   --------------------------------------------------------------------------- */
+.cmd-dialog {
+  width: min(560px, calc(100vw - 32px));
+  margin: 12vh auto auto;
+  padding: 0;
+  border-radius: var(--radius);
+  border: 1px solid var(--border-hover);
+  background: var(--bg-elevated);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.cmd-dialog::backdrop {
+  background: rgba(5, 5, 10, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.cmd-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.cmd-input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  color: var(--text);
+  font-size: 15px;
+  font-family: inherit;
+  outline: none;
+}
+
+.cmd-input::placeholder {
+  color: var(--text-dim);
+}
+
+.cmd-close {
+  padding: 4px 8px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text-muted);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.cmd-close:hover {
+  border-color: var(--border-hover);
+  color: var(--text);
+}
+
+.cmd-list {
+  list-style: none;
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 8px;
+}
+
+.cmd-list li[hidden] {
+  display: none;
+}
+
+.cmd-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.cmd-item:hover,
+.cmd-item.is-selected {
+  background: var(--card-hover);
+  border-color: rgba(99, 102, 241, 0.35);
+}
+
+.cmd-hint {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.cmd-empty {
+  padding: 24px 16px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+/* ---------------------------------------------------------------------------
    404 Error Page
    --------------------------------------------------------------------------- */
 .error-page-body {
@@ -1640,7 +1877,8 @@ footer p {
     box-shadow: var(--shadow);
   }
 
-  .nav-links.is-open a {
+  .nav-links.is-open a,
+  .nav-links.is-open .cmd-trigger {
     width: 100%;
     justify-content: center;
     border-color: var(--border);
@@ -1716,6 +1954,79 @@ footer p {
   .reveal {
     opacity: 1;
     transform: none;
+  }
+}
+
+/* Print / Save-as-PDF Stylesheet */
+@media print {
+  :root,
+  html[data-theme="dark"],
+  html[data-theme="light"] {
+    --bg: #ffffff;
+    --bg-elevated: #ffffff;
+    --card: #ffffff;
+    --card-hover: #ffffff;
+    --text: #111111;
+    --text-muted: #333333;
+    --text-dim: #555555;
+    --border: #d4d4d8;
+    --primary: #1d4ed8;
+    --primary-light: #1d4ed8;
+    --accent: #0f766e;
+  }
+
+  body::before,
+  nav,
+  .skip-link,
+  .hero-buttons,
+  .copy-inline-btn,
+  .arch-tablist,
+  .arch-links-row,
+  .timeline-controls,
+  .project-filters,
+  .contact-links,
+  .toast,
+  .back-to-top,
+  .cmd-dialog {
+    display: none !important;
+  }
+
+  body {
+    background: #ffffff;
+    color: #111111;
+  }
+
+  .hero {
+    min-height: auto;
+    padding: 0 0 24px;
+  }
+
+  section {
+    padding: 24px 0;
+  }
+
+  .reveal {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .gradient-text,
+  .metric-value {
+    background: none;
+    -webkit-text-fill-color: #111111;
+    color: #111111;
+  }
+
+  .metric-card,
+  .project-card,
+  .award-card,
+  .cert-item,
+  .edu-card,
+  .skill-group,
+  .timeline-details,
+  .platform-shell {
+    box-shadow: none;
+    break-inside: avoid;
   }
 }
 

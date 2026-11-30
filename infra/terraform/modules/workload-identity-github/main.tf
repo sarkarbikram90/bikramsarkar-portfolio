@@ -13,10 +13,11 @@ resource "google_iam_workload_identity_pool_provider" "github" {
   description                        = "OIDC provider restricted strictly to ${var.github_repository}"
 
   attribute_mapping = {
-    "google.subject"       = "assertion.sub"
-    "attribute.actor"      = "assertion.actor"
-    "attribute.repository" = "assertion.repository"
-    "attribute.ref"        = "assertion.ref"
+    "google.subject"           = "assertion.sub"
+    "attribute.actor"          = "assertion.actor"
+    "attribute.repository"     = "assertion.repository"
+    "attribute.ref"            = "assertion.ref"
+    "attribute.repository_ref" = "assertion.repository + ':' + assertion.ref"
   }
 
   # Restrict federation strictly to this repository (and optionally main branch)
@@ -43,7 +44,12 @@ resource "google_service_account" "ci_publisher" {
 resource "google_service_account_iam_member" "wif_impersonation" {
   service_account_id = google_service_account.ci_publisher.name
   role               = "roles/iam.workloadIdentityUser"
-  member             = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github.name}/attribute.repository/${var.github_repository}"
+  # Defense-in-depth: constrain both provider attribute_condition AND IAM binding to main
+  member = var.restrict_to_main_branch ? (
+    "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github.name}/attribute.repository_ref/${var.github_repository}:refs/heads/main"
+    ) : (
+    "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github.name}/attribute.repository/${var.github_repository}"
+  )
 }
 
 resource "google_artifact_registry_repository_iam_member" "ci_writer" {

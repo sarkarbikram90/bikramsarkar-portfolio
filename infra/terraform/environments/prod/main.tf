@@ -54,19 +54,20 @@ module "networking" {
 module "gke_autopilot" {
   source = "../../modules/gke-autopilot"
 
-  project_id                = var.project_id
-  region                    = var.region
-  cluster_name              = var.cluster_name
-  vpc_id                    = module.networking.vpc_id
-  subnet_id                 = module.networking.subnet_id
-  pods_range_name           = module.networking.pods_range_name
-  services_range_name       = module.networking.services_range_name
-  enable_private_endpoint   = var.enable_private_endpoint
-  master_authorized_cidrs   = var.master_authorized_cidrs
-  release_channel           = var.release_channel
-  binary_authorization_mode = var.binary_authorization_mode
-  deletion_protection       = var.deletion_protection
-  labels                    = local.common_labels
+  project_id                      = var.project_id
+  region                          = var.region
+  cluster_name                    = var.cluster_name
+  vpc_id                          = module.networking.vpc_id
+  subnet_id                       = module.networking.subnet_id
+  pods_range_name                 = module.networking.pods_range_name
+  services_range_name             = module.networking.services_range_name
+  enable_private_endpoint         = var.enable_private_endpoint
+  master_authorized_cidrs         = var.master_authorized_cidrs
+  release_channel                 = var.release_channel
+  binary_authorization_mode       = var.binary_authorization_mode
+  artifact_registry_repository_id = module.artifact_registry.repository_id
+  deletion_protection             = var.deletion_protection
+  labels                          = local.common_labels
 
   depends_on = [google_project_service.required]
 }

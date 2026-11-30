@@ -228,7 +228,202 @@
   });
 
   // ---------------------------------------------------------------------------
-  // 8. Privacy-First Same-Origin Visitor Analytics Beacon (Zero Cookies)
+  // 8. Active Section Scroll-Spy & Back-to-Top Button
+  // ---------------------------------------------------------------------------
+  var navSectionLinks = Array.prototype.slice.call(document.querySelectorAll('#primaryNavLinks a[href^="#"]'));
+  var trackedSections = navSectionLinks
+    .map(function (link) {
+      var id = link.getAttribute('href').slice(1);
+      var sec = document.getElementById(id);
+      return sec ? { id: id, link: link, el: sec } : null;
+    })
+    .filter(Boolean);
+
+  if (trackedSections.length > 0 && typeof IntersectionObserver === 'function') {
+    var setActiveNav = function (activeId) {
+      trackedSections.forEach(function (item) {
+        var match = item.id === activeId;
+        item.link.classList.toggle('is-active', match);
+        if (match) {
+          item.link.setAttribute('aria-current', 'location');
+        } else {
+          item.link.removeAttribute('aria-current');
+        }
+      });
+    };
+
+    var spyObserver = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          setActiveNav(entry.target.id);
+        }
+      });
+    }, { rootMargin: '-35% 0px -55% 0px', threshold: 0 });
+
+    trackedSections.forEach(function (item) { spyObserver.observe(item.el); });
+  }
+
+  var backToTopBtn = document.getElementById('backToTop');
+  if (backToTopBtn) {
+    var updateBackToTop = function () {
+      backToTopBtn.classList.toggle('is-visible', window.scrollY > 600);
+    };
+    window.addEventListener('scroll', updateBackToTop, { passive: true });
+    updateBackToTop();
+
+    backToTopBtn.addEventListener('click', function () {
+      window.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // 9. Experience Expand/Collapse All Domains Toggle
+  // ---------------------------------------------------------------------------
+  var toggleAllExpBtn = document.getElementById('toggleAllExperience');
+  var resolveBox = document.getElementById('resolveSubsections');
+  if (toggleAllExpBtn && resolveBox) {
+    var detailEls = Array.prototype.slice.call(resolveBox.querySelectorAll('details'));
+    var syncExpToggle = function () {
+      var allOpen = detailEls.every(function (d) { return d.open; });
+      toggleAllExpBtn.textContent = allOpen ? 'Collapse all 5 domains' : 'Expand all 5 domains';
+      toggleAllExpBtn.setAttribute('aria-expanded', allOpen ? 'true' : 'false');
+    };
+
+    syncExpToggle();
+    detailEls.forEach(function (d) { d.addEventListener('toggle', syncExpToggle); });
+
+    toggleAllExpBtn.addEventListener('click', function () {
+      var shouldOpen = !detailEls.every(function (d) { return d.open; });
+      detailEls.forEach(function (d) { d.open = shouldOpen; });
+      syncExpToggle();
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // 10. Native <dialog> Keyboard Command Palette (⌘K / Ctrl+K)
+  // ---------------------------------------------------------------------------
+  var cmdPalette = document.getElementById('cmdPalette');
+  var cmdTrigger = document.getElementById('cmdTrigger');
+  var cmdClose = document.getElementById('cmdClose');
+  var cmdInput = document.getElementById('cmdInput');
+  var cmdEmpty = document.getElementById('cmdEmpty');
+  var cmdItems = Array.prototype.slice.call(document.querySelectorAll('.cmd-item'));
+  var selectedIdx = 0;
+
+  function visibleCmdItems() {
+    return cmdItems.filter(function (btn) {
+      return btn.parentElement && !btn.parentElement.hidden;
+    });
+  }
+
+  function highlightCmd(index) {
+    var list = visibleCmdItems();
+    cmdItems.forEach(function (btn) { btn.classList.remove('is-selected'); });
+    if (list.length === 0) {
+      selectedIdx = -1;
+      return;
+    }
+    selectedIdx = ((index % list.length) + list.length) % list.length;
+    list[selectedIdx].classList.add('is-selected');
+    list[selectedIdx].scrollIntoView({ block: 'nearest' });
+  }
+
+  function filterCommands(query) {
+    var q = (query || '').trim().toLowerCase();
+    var matches = 0;
+    cmdItems.forEach(function (btn) {
+      var hay = (btn.textContent + ' ' + (btn.getAttribute('data-cmd-keywords') || '')).toLowerCase();
+      var show = !q || hay.indexOf(q) !== -1;
+      if (btn.parentElement) btn.parentElement.hidden = !show;
+      if (show) matches += 1;
+    });
+    if (cmdEmpty) cmdEmpty.hidden = matches > 0;
+    highlightCmd(0);
+  }
+
+  function openPalette() {
+    if (!cmdPalette || typeof cmdPalette.showModal !== 'function') return;
+    if (cmdPalette.open) return;
+    if (cmdInput) cmdInput.value = '';
+    filterCommands('');
+    cmdPalette.showModal();
+    if (cmdInput) cmdInput.focus();
+  }
+
+  function executeCommand(btn) {
+    if (!btn) return;
+    var type = btn.getAttribute('data-cmd-type');
+    var target = btn.getAttribute('data-cmd-target');
+    if (cmdPalette && cmdPalette.open) cmdPalette.close();
+
+    if (type === 'section' && target) {
+      var sec = document.getElementById(target);
+      if (sec) sec.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth' });
+    } else if (type === 'copy' && target) {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(target).then(function () {
+          showToast('Email copied to clipboard');
+        }).catch(function () {
+          showToast(target);
+        });
+      }
+    } else if (type === 'theme' && themeToggle) {
+      themeToggle.click();
+    } else if (type === 'download' && target) {
+      var a = document.createElement('a');
+      a.href = target;
+      a.download = target;
+      a.click();
+    } else if (type === 'external' && target) {
+      window.open(target, '_blank', 'noopener,noreferrer');
+    }
+  }
+
+  if (cmdPalette) {
+    if (cmdTrigger) cmdTrigger.addEventListener('click', openPalette);
+    if (cmdClose) cmdClose.addEventListener('click', function () { cmdPalette.close(); });
+
+    cmdPalette.addEventListener('click', function (e) {
+      if (e.target === cmdPalette) cmdPalette.close();
+    });
+
+    if (cmdInput) {
+      cmdInput.addEventListener('input', function () { filterCommands(cmdInput.value); });
+      cmdInput.addEventListener('keydown', function (e) {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          highlightCmd(selectedIdx + 1);
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          highlightCmd(selectedIdx - 1);
+        } else if (e.key === 'Enter') {
+          var list = visibleCmdItems();
+          if (selectedIdx >= 0 && list[selectedIdx]) {
+            e.preventDefault();
+            executeCommand(list[selectedIdx]);
+          }
+        }
+      });
+    }
+
+    cmdItems.forEach(function (btn) {
+      btn.addEventListener('click', function () { executeCommand(btn); });
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        if (cmdPalette.open) {
+          cmdPalette.close();
+        } else {
+          openPalette();
+        }
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // 11. Privacy-First Same-Origin Visitor Analytics Beacon (Zero Cookies)
   // ---------------------------------------------------------------------------
   if (typeof navigator.sendBeacon === 'function') {
     var sendEvent = function (eventType, pagePath) {

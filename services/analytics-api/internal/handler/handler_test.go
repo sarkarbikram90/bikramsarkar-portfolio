@@ -59,6 +59,12 @@ func TestHealthzAndReadyzDrain(t *testing.T) {
 		if rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != "ok" {
 			t.Fatalf("unexpected %s response: %d %q", path, rec.Code, rec.Body.String())
 		}
+		if got := rec.Header().Get("X-Content-Type-Options"); got != "nosniff" {
+			t.Errorf("expected X-Content-Type-Options: nosniff on %s, got %q", path, got)
+		}
+		if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+			t.Errorf("expected Cache-Control: no-store on %s, got %q", path, got)
+		}
 	}
 
 	h.SetDraining()
@@ -214,5 +220,18 @@ func TestValidationTrailingJSONAndRateLimits(t *testing.T) {
 	routes.ServeHTTP(recRL2, reqRL2)
 	if recRL2.Code != http.StatusTooManyRequests {
 		t.Errorf("expected 429 on 2nd request with spoofed leftmost XFF, got %d", recRL2.Code)
+	}
+}
+
+func TestPanicRecoveryMiddleware(t *testing.T) {
+	h, _ := newTestHandler(5)
+	panicking := h.withMiddleware(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		panic("simulated nil dereference")
+	}))
+
+	rec := httptest.NewRecorder()
+	panicking.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/healthz", nil))
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("expected 500 from panic recovery middleware, got %d", rec.Code)
 	}
 }
