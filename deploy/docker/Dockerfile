@@ -7,9 +7,11 @@ LABEL org.opencontainers.image.title="Bikram Sarkar Portfolio" \
       org.opencontainers.image.url="https://bikramsarkar.space" \
       org.opencontainers.image.source="https://github.com/sarkarbikram90/bikramsarkar-portfolio"
 
-# Apply upstream Alpine OS security patches at build time, then drop to non-root UID/GID 10101
+# Apply upstream Alpine OS security patches at build time, then drop to non-root UID/GID 10101.
+# Passing a daily UTC APK_UPGRADE_DATE build-arg prevents stale BuildKit layers from pinning old OS packages.
+ARG APK_UPGRADE_DATE=default
 USER 0
-RUN apk upgrade --no-cache
+RUN : "${APK_UPGRADE_DATE}" && apk upgrade --no-cache
 
 # Copy hardened Nginx configuration
 COPY --chown=10101:10101 deploy/docker/nginx/nginx.conf /etc/nginx/nginx.conf

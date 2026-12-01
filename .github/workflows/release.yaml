@@ -177,6 +177,7 @@ jobs:
           echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
           echo "repo_uri=${REPO_URI}" >> "$GITHUB_OUTPUT"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "utc_date=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
         env:
           GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
 
@@ -188,8 +189,11 @@ jobs:
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
+          pull: true
           load: true
           tags: ${{ steps.meta.outputs.repo_uri }}:${{ steps.meta.outputs.tag }}
+          build-args: |
+            APK_UPGRADE_DATE=${{ steps.meta.outputs.utc_date }}
           labels: |
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.created=${{ github.event.head_commit.timestamp }}
