@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: portfolio-finops-quota
+  namespace: portfolio
+  labels:
+    app.kubernetes.io/part-of: portfolio-ops
+spec:
+  hard:
+    # Hard FinOps & blast-radius ceiling on GKE Autopilot (enough headroom for rollouts + HPA surges)
+    pods: "12"
+    requests.cpu: "1"
+    requests.memory: "1Gi"
+    limits.cpu: "3"
+    limits.memory: "2Gi"
+    services: "6"

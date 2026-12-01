@@ -1,0 +1,32 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: platform-governance
+  namespace: argocd
+  annotations:
+    # Sync before workload apps so the portfolio namespace exists with PSA labels, quotas, and CEL VAP.
+    argocd.argoproj.io/sync-wave: "-1"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform-governance
+  source:
+    repoURL: https://github.com/sarkarbikram90/bikramsarkar-portfolio.git
+    targetRevision: main
+    path: deploy/gitops/platform/governance
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: portfolio
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+      - PruneLast=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m

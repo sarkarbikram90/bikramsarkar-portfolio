@@ -17,6 +17,8 @@ helm upgrade --install argocd argo/argo-cd \
   --wait \
   --timeout 10m
 
+kubectl apply -f deploy/gitops/bootstrap/argocd/project-bootstrap.yaml
+kubectl apply -f deploy/gitops/bootstrap/argocd/project-platform-governance.yaml
 kubectl apply -f deploy/gitops/bootstrap/argocd/project-portfolio.yaml
 kubectl apply -f deploy/gitops/bootstrap/argocd/root-app.yaml
 

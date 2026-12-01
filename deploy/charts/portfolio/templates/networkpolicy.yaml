@@ -11,7 +11,9 @@ spec:
       {{- include "portfolio.selectorLabels" . | nindent 6 }}
   policyTypes:
     - Ingress
+    {{- if not .Values.networkPolicy.allowEgress }}
     - Egress
+    {{- end }}
   ingress:
     - from:
         {{- range .Values.networkPolicy.ingressCidrs }}

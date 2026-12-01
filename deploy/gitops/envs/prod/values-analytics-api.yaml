@@ -25,7 +25,7 @@ config:
   rateLimitBurst: "10"
   trustedProxyHops: "2"
   allowedOrigins: "https://bikramsarkar.space"
-  shutdownDrainDelayMs: "5000"
+  shutdownDrainDelayMs: "15000"
   # Optional K8s Secret for deterministic daily salt across replicas (falls back to ephemeral salt if omitted)
   sessionSaltSecretName: ""
   sessionSaltSecretKey: "salt"

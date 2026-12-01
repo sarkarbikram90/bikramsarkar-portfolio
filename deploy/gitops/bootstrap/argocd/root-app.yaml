@@ -6,7 +6,7 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
-  project: default
+  project: bootstrap
   source:
     repoURL: https://github.com/sarkarbikram90/bikramsarkar-portfolio.git
     targetRevision: main

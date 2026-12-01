@@ -26,8 +26,8 @@ variable "infrastructure_image_allowlist" {
   default = [
     "quay.io/argoproj/argocd:v2.*",
     "public.ecr.aws/docker/library/redis:7.*",
-    "docker.io/nginx/nginx-prometheus-exporter:1.4.1",
-    "nginx/nginx-prometheus-exporter:1.4.1"
+    "docker.io/nginx/nginx-prometheus-exporter@sha256:a146e4e56cedf2bd4858ce0d04cf4da0b7ce1c88b7973f9221934c8651fa3e1c",
+    "nginx/nginx-prometheus-exporter@sha256:a146e4e56cedf2bd4858ce0d04cf4da0b7ce1c88b7973f9221934c8651fa3e1c"
   ]
 }
 

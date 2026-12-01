@@ -17,8 +17,8 @@ serviceAccount:
   # Set to `terraform output -raw analytics_workload_sa_email` in prod GitOps values
   gcpServiceAccountEmail: ""
 
-# Allow 5s NEG drain delay + 10s graceful HTTP shutdown + buffer
-terminationGracePeriodSeconds: 20
+# Allow 15s NEG drain delay + 10s graceful HTTP shutdown + Pub/Sub/OTel flush buffer
+terminationGracePeriodSeconds: 40
 
 podSecurityContext:
   runAsNonRoot: true
@@ -67,8 +67,8 @@ config:
   trustedProxyHops: "2"
   # Comma-separated browser origins allowed to POST analytics beacons
   allowedOrigins: "https://bikramsarkar.space"
-  # Grace period after /readyz flips to 503 so GKE NEG stops routing before HTTP shutdown
-  shutdownDrainDelayMs: "5000"
+  # Grace period after /readyz flips to 503 so GKE container-native NEG deregistration propagates
+  shutdownDrainDelayMs: "15000"
   # Optional Kubernetes Secret name containing a shared salt secret for cross-replica daily session consistency
   sessionSaltSecretName: ""
   sessionSaltSecretKey: "salt"
@@ -92,3 +92,8 @@ networkPolicy:
   ingressCidrs:
     - 130.211.0.0/22
     - 35.191.0.0/16
+  # GKE node primary subnet CIDR (matches Terraform networking/variables.tf subnet_cidr)
+  # for Workload Identity metadata redirect (node-local port 988).
+  nodeCidr: "10.10.0.0/20"
+  # Namespace hosting the OTLP collector when config.otlpEndpoint is set.
+  otlpCollectorNamespace: "gmp-system"

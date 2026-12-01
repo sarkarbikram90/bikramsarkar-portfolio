@@ -70,3 +70,14 @@ Resolve image reference — prefers immutable @sha256 digest when configured
 {{- printf "%s:%s" .Values.image.repository (default .Chart.AppVersion .Values.image.tag) -}}
 {{- end -}}
 {{- end }}
+
+{{/*
+Resolve Nginx Prometheus exporter sidecar image — prefers immutable @sha256 digest
+*/}}
+{{- define "portfolio.exporterImage" -}}
+{{- if .Values.metrics.exporter.image.digest -}}
+{{- printf "%s@%s" .Values.metrics.exporter.image.repository .Values.metrics.exporter.image.digest -}}
+{{- else -}}
+{{- printf "%s:%s" .Values.metrics.exporter.image.repository .Values.metrics.exporter.image.tag -}}
+{{- end -}}
+{{- end }}

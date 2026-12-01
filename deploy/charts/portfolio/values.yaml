@@ -81,7 +81,11 @@ strategy:
     maxSurge: 1
     maxUnavailable: 0
 
-terminationGracePeriodSeconds: 15
+terminationGracePeriodSeconds: 35
+
+lifecycle:
+  # Allow GKE container-native NEG endpoint deregistration to propagate across GFE before Nginx stops
+  preStopSleepSeconds: 15
 
 podDisruptionBudget:
   enabled: true
@@ -132,13 +136,15 @@ healthCheckPolicy:
   port: 8080
   logEnabled: true
 
-# Phase 4 hook: Nginx Prometheus exporter + Google Managed Prometheus PodMonitoring
+# Phase 4 hook: Digest-pinned Nginx Prometheus exporter sidecar + Google Managed Prometheus PodMonitoring
 metrics:
   exporter:
     enabled: false
     image:
-      repository: nginx/nginx-prometheus-exporter
+      repository: docker.io/nginx/nginx-prometheus-exporter
       tag: "1.4.1"
+      # Immutable multi-arch manifest digest for nginx/nginx-prometheus-exporter:1.4.1
+      digest: "sha256:a146e4e56cedf2bd4858ce0d04cf4da0b7ce1c88b7973f9221934c8651fa3e1c"
       pullPolicy: IfNotPresent
     port: 9113
     scrapeInterval: 30s

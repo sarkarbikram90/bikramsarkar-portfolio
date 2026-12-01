@@ -73,11 +73,12 @@ jobs:
             --namespace portfolio \
             -f deploy/gitops/envs/prod/values-portfolio.yaml \
             --set image.digest=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef \
-            | kubeconform -strict -ignore-missing-schemas -summary
+            | kubeconform -strict -kubernetes-version 1.31.0 -ignore-missing-schemas -summary
           helm template analytics-api deploy/charts/analytics-api \
             --namespace portfolio \
             -f deploy/gitops/envs/prod/values-analytics-api.yaml \
-            | kubeconform -strict -ignore-missing-schemas -summary
+            | kubeconform -strict -kubernetes-version 1.31.0 -ignore-missing-schemas -summary
+          kubeconform -strict -kubernetes-version 1.31.0 -summary deploy/gitops/platform/governance/*.yaml
 
   go-services-test:
     name: Go Services Vet & Race Tests

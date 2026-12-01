@@ -83,21 +83,27 @@ spec:
             periodSeconds: {{ .Values.probes.liveness.periodSeconds }}
             timeoutSeconds: {{ .Values.probes.liveness.timeoutSeconds }}
             failureThreshold: {{ .Values.probes.liveness.failureThreshold }}
+          {{- if gt (int .Values.lifecycle.preStopSleepSeconds) 0 }}
           lifecycle:
             preStop:
               exec:
-                command: ["/bin/sh", "-c", "sleep 5"]
+                command: ["/bin/sh", "-c", "sleep {{ .Values.lifecycle.preStopSleepSeconds }}"]
+          {{- end }}
           volumeMounts:
             - name: nginx-tmp
               mountPath: /tmp
             - name: nginx-cache
               mountPath: /var/cache/nginx
         {{- if .Values.metrics.exporter.enabled }}
+        # Runs alongside Nginx (not as an initContainer native sidecar) because nginx-prometheus-exporter
+        # validates 127.0.0.1:8081/stub_status at startup; --nginx.retries prevents cold-start races.
         - name: nginx-exporter
-          image: "{{ .Values.metrics.exporter.image.repository }}:{{ .Values.metrics.exporter.image.tag }}"
+          image: {{ include "portfolio.exporterImage" . | quote }}
           imagePullPolicy: {{ .Values.metrics.exporter.image.pullPolicy }}
           args:
             - "--nginx.scrape-uri=http://127.0.0.1:8081/stub_status"
+            - "--nginx.retries=10"
+            - "--nginx.retry-interval=2s"
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
           ports:
@@ -106,6 +112,21 @@ spec:
               protocol: TCP
           resources:
             {{- toYaml .Values.metrics.exporter.resources | nindent 12 }}
+          startupProbe:
+            tcpSocket:
+              port: metrics
+            periodSeconds: 5
+            failureThreshold: 12
+          readinessProbe:
+            tcpSocket:
+              port: metrics
+            periodSeconds: 15
+            timeoutSeconds: 2
+          livenessProbe:
+            tcpSocket:
+              port: metrics
+            periodSeconds: 30
+            timeoutSeconds: 2
         {{- end }}
       volumes:
         - name: nginx-tmp

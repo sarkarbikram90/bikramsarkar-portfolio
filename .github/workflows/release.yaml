@@ -183,18 +183,23 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
 
-      - name: Build & load image for pre-publish verification
+      - name: Build & load release image once (eliminates scan-to-push TOCTOU)
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
           load: true
-          tags: ${{ matrix.name }}:release-check
+          tags: ${{ steps.meta.outputs.repo_uri }}:${{ steps.meta.outputs.tag }}
+          labels: |
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.created=${{ github.event.head_commit.timestamp }}
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
 
       - name: Run read-only smoke test (portfolio)
         if: matrix.name == 'portfolio'
+        env:
+          IMAGE_TAGGED: ${{ steps.meta.outputs.repo_uri }}:${{ steps.meta.outputs.tag }}
         run: |
           docker run --rm -d --name rel-portfolio \
             --read-only \
@@ -203,7 +208,7 @@ jobs:
             --tmpfs /tmp:rw,noexec,nosuid,size=16m \
             --tmpfs /var/cache/nginx:rw,noexec,nosuid,size=16m \
             -p 127.0.0.1:8080:8080 \
-            portfolio:release-check
+            "$IMAGE_TAGGED"
           trap 'docker rm -f rel-portfolio || true' EXIT
           for i in $(seq 1 15); do curl -fsS http://127.0.0.1:8080/healthz | grep -qx "ok" && break; sleep 1; done
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/)" -eq 200
@@ -214,13 +219,15 @@ jobs:
 
       - name: Run read-only smoke test (analytics-api)
         if: matrix.name == 'analytics-api'
+        env:
+          IMAGE_TAGGED: ${{ steps.meta.outputs.repo_uri }}:${{ steps.meta.outputs.tag }}
         run: |
           docker run --rm -d --name rel-analytics \
             --read-only \
             --cap-drop=ALL \
             --security-opt=no-new-privileges:true \
             -p 127.0.0.1:8080:8080 \
-            analytics-api:release-check
+            "$IMAGE_TAGGED"
           trap 'docker rm -f rel-analytics || true' EXIT
           for i in $(seq 1 15); do curl -fsS http://127.0.0.1:8080/healthz | grep -qx "ok" && break; sleep 1; done
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST \
@@ -232,7 +239,7 @@ jobs:
       - name: Trivy vulnerability gate (SARIF + fail on HIGH/CRITICAL)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # 0.36.0
         with:
-          image-ref: ${{ matrix.name }}:release-check
+          image-ref: ${{ steps.meta.outputs.repo_uri }}:${{ steps.meta.outputs.tag }}
           format: sarif
           output: trivy-${{ matrix.name }}.sarif
           exit-code: "1"
@@ -261,18 +268,23 @@ jobs:
           username: oauth2accesstoken
           password: ${{ steps.gcp-auth.outputs.access_token }}
 
-      - name: Push immutable container image to Artifact Registry
+      - name: Push verified container image to Artifact Registry (no rebuild)
         id: push
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: ${{ matrix.context }}
-          file: ${{ matrix.dockerfile }}
-          push: true
-          tags: ${{ steps.meta.outputs.repo_uri }}:${{ steps.meta.outputs.tag }}
-          labels: |
-            org.opencontainers.image.revision=${{ github.sha }}
-            org.opencontainers.image.created=${{ github.event.head_commit.timestamp }}
-          cache-from: type=gha,scope=${{ matrix.name }}
+        env:
+          REPO_URI: ${{ steps.meta.outputs.repo_uri }}
+          IMAGE_TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          IMAGE_TAGGED="${REPO_URI}:${IMAGE_TAG}"
+          docker push "$IMAGE_TAGGED"
+          DIGEST="$(docker inspect --format='{{range .RepoDigests}}{{println .}}{{end}}' "$IMAGE_TAGGED" \
+            | grep "^${REPO_URI}@sha256:" \
+            | head -n 1 \
+            | cut -d'@' -f2)"
+          if [ -z "$DIGEST" ]; then
+            echo "::error::Failed to resolve immutable sha256 digest after pushing ${IMAGE_TAGGED}"
+            exit 1
+          fi
+          echo "digest=${DIGEST}" >> "$GITHUB_OUTPUT"
 
       - name: Generate SPDX SBOM with Syft
         uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0

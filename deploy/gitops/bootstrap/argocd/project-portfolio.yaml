@@ -12,10 +12,8 @@ spec:
   destinations:
     - namespace: portfolio
       server: https://kubernetes.default.svc
-  # Explicit least-privilege allowlists (no cluster-wide RBAC/CRD mutations)
-  clusterResourceWhitelist:
-    - group: ""
-      kind: Namespace
+  # Explicit least-privilege allowlists (namespace and admission policies are managed by platform-governance)
+  clusterResourceWhitelist: []
   namespaceResourceWhitelist:
     - group: ""
       kind: Service

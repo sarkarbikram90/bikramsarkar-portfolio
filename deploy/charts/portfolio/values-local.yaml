@@ -22,3 +22,6 @@ gateway:
 
 healthCheckPolicy:
   enabled: false
+
+lifecycle:
+  preStopSleepSeconds: 1
